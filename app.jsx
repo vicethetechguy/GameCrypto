@@ -880,7 +880,10 @@ function App(){
     const load=async()=>{ const d=await fetchCoins(); if(alive&&d){ setCoins(d); setLive(true); setBattles(buildBattles(d)); } };
     load(); const id=setInterval(load,60000); return ()=>{ alive=false; clearInterval(id); };
   },[]);
-  useEffect(()=>{ const s=document.getElementById('splash'); if(s){ s.classList.add('hide'); setTimeout(()=>s.remove(),600);} },[]);
+  useEffect(()=>{ const s=document.getElementById('splash'); if(!s) return;
+    const wait=Math.max(0, 2700-(Date.now()-(window.__splashStart||0)));
+    const t=setTimeout(()=>{ s.classList.add('hide'); setTimeout(()=>{ s.remove(); },850); }, wait);
+    return ()=>clearTimeout(t); },[]);
 
   const autoBasket=(rng)=>{ const assets=coins.slice(0,20).sort(()=>rng()-0.5).slice(0,3+Math.floor(rng()*3)); let rem=100;
     const bk=assets.map((a,ai)=>{let w=ai===assets.length-1?rem:Math.max(5,Math.round(rng()*rem*0.6/5)*5);rem-=w;return{sym:a.sym,name:a.name,pct:w};});

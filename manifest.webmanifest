@@ -1,0 +1,17 @@
+{
+  "name": "GameCrypto — Predict. Battle. Earn.",
+  "short_name": "GameCrypto",
+  "description": "A competitive crypto prediction battle platform. Build a virtual basket, stake, and battle live on real market movements.",
+  "id": "/",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0D0D0D",
+  "theme_color": "#0D0D0D",
+  "categories": ["games", "finance", "entertainment"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
