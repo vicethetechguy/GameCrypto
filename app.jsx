@@ -370,16 +370,10 @@ const Battles = ({battles,go})=>{
           <p className="text-muted text-sm">Join a battle or create your own — you host it, then start it when ready.</p></div>
         <button onClick={()=>go('create')} className="btn-grad rounded-xl px-4 py-2.5 flex items-center gap-2 text-sm">{I.plus} Create Battle</button>
       </div>
-      <div className="flex gap-2 overflow-x-auto pb-1">
+      <div className="flex flex-wrap gap-2">
         {tabs.map(([k,l])=>(<button key={k} onClick={()=>setF(k)} className={clsx('px-4 py-2 rounded-full text-sm font-bold whitespace-nowrap transition',f===k?'btn-grad':'chip text-muted')}>{l}{k==='live'&&<span className="ml-1.5 inline-block w-1.5 h-1.5 rounded-full bg-down align-middle"/>}{k==='mine'&&mineCount>0&&<span className="ml-1.5">({mineCount})</span>}</button>))}
       </div>
       <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3">
-        {/* always-present create tile */}
-        <button onClick={()=>go('create')} className="card card-hover p-4 text-left w-full border-dashed flex flex-col items-center justify-center min-h-[168px] gap-2 text-muted hover:text-white">
-          <span className="w-12 h-12 rounded-2xl grad grid place-items-center text-ink">{I.plus}</span>
-          <span className="font-black text-white">Create a battle</span>
-          <span className="text-xs text-center">Set token, duration, entry &amp; build your basket</span>
-        </button>
         {filtered.map(b=><BattleCard key={b.id} b={b} go={go}/>)}
       </div>
       {f==='mine' && mineCount===0 && (
@@ -540,12 +534,12 @@ const LiveBattle = ({battle,coins,go,onGoLive})=>{
         </div>
 
         {/* right column: tabs leaderboard/players/chat */}
-        <div className="card p-4 flex flex-col" style={{maxHeight:640}}>
+        <div className="card p-4 flex flex-col" style={{height:'min(640px, calc(100vh - 180px))'}}>
           <div className="flex gap-1 mb-3 chip p-1">
             {[['leader','Ranks'],['players','Baskets'],['chat','Chat']].map(([k,l])=>(
               <button key={k} onClick={()=>setTab(k)} className={clsx('flex-1 py-1.5 rounded-full text-xs font-bold transition',tab===k?'btn-grad':'text-muted')}>{l}</button>))}
           </div>
-          <div className="overflow-y-auto flex-1 -mr-1 pr-1">
+          <div className={clsx('flex-1 min-h-0',tab==='chat'?'overflow-hidden':'overflow-y-auto scrollbar-hidden')}>
             {tab==='leader' && standings.map((p,i)=>(
               <button key={p.name} onClick={()=>go('profile',p.name)} className={clsx('w-full text-left flex items-center gap-3 p-2 rounded-xl mb-1 hover:brightness-125 transition',i===0?'bg-lime/10 border border-lime/20':i<3?'bg-[#1C1B22]':'')}>
                 <div className={clsx('w-6 text-center font-black',i===0?'text-lime':i===1?'text-white':i===2?'text-violet':'text-muted')}>{i+1}</div>
@@ -588,8 +582,8 @@ const BattleChat = ({battle})=>{
       setMsgs(m=>[...m.slice(-30),{u:p?.name||'Player',t:lines[Math.floor(Math.random()*lines.length)]}]); },5200); return ()=>clearInterval(id); },[battle]);
   const send=()=>{ if(!v.trim())return; setMsgs(m=>[...m,{u:'You',t:v.trim(),me:true}]); setV(''); };
   return (
-    <div className="flex flex-col h-full">
-      <div ref={boxRef} className="flex-1 overflow-y-auto space-y-2 pr-1">
+    <div className="flex flex-col h-full min-h-0">
+      <div ref={boxRef} className="flex-1 min-h-0 overflow-y-auto scrollbar-hidden space-y-2 pr-1">
         {msgs.map((m,i)=> m.sys? <div key={i} className="text-center text-[10px] text-muted py-1">{m.t}</div> :
           <div key={i} className={clsx('flex gap-2',m.me&&'flex-row-reverse')}>
             <Avatar name={m.u} size={24}/>
@@ -598,7 +592,7 @@ const BattleChat = ({battle})=>{
               <div className="text-sm">{m.t}</div></div>
           </div>)}
       </div>
-      <div className="flex gap-2 mt-2">
+      <div className="flex shrink-0 gap-2 mt-2">
         <input value={v} onChange={e=>setV(e.target.value)} onKeyDown={e=>e.key==='Enter'&&send()} placeholder="Message…"
           className="flex-1 bg-[#1C1B22] border border-stroke rounded-full px-4 py-2 text-sm outline-none focus:border-violet"/>
         <button onClick={send} className="btn-grad w-10 h-10 rounded-full grid place-items-center">{I.send}</button>
@@ -801,12 +795,14 @@ const Wallet = ()=>{
 
 /* ============================== PROFILE ============================== */
 const SELF_NAME='NovaByte';
+const normalizeProfileName=(value)=>String(value||'').trim().toLowerCase();
+const isSelfProfile=(name)=>!normalizeProfileName(name)||[SELF_NAME,'You'].some((alias)=>normalizeProfileName(alias)===normalizeProfileName(name));
 const StarIcon = ({filled})=> (
   <svg width="18" height="18" viewBox="0 0 24 24" fill={filled?'currentColor':'none'} stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
     <path d="m12 3 2.6 5.6 6.1.8-4.5 4.2 1.2 6.1L12 17l-5.4 2.7 1.2-6.1L3.3 9.4l6.1-.8z"/></svg>
 );
 const Profile = ({coins, name, following, favs, onFollow, onFav, go})=>{
-  const isSelf = !name || name===SELF_NAME || name==='You';
+  const isSelf = isSelfProfile(name);
   const who = isSelf ? SELF_NAME : name;
   const rng = useMemo(()=>mulberry32(hash(who+'profile')),[who]);
   const S = useMemo(()=>{
@@ -912,7 +908,7 @@ function App(){
   const [favs,setFavs]=useState(()=>new Set());
   const toggleFollow=useCallback((n)=>setFollowing(s=>{const x=new Set(s); x.has(n)?x.delete(n):x.add(n); return x;}),[]);
   const toggleFav=useCallback((n)=>setFavs(s=>{const x=new Set(s); x.has(n)?x.delete(n):x.add(n); return x;}),[]);
-  const go=useCallback((r,p=null)=>{ setRoute(r); setParam(p); window.scrollTo(0,0); },[]);
+  const go=useCallback((r,p=null)=>{ const target=r==='profile'&&p?String(p).trim():p; setRoute(r); setParam(target); window.scrollTo(0,0); },[]);
 
   useEffect(()=>{ let alive=true;
     const load=async()=>{ const d=await fetchCoins(); if(alive&&d){ setCoins(d); setLive(true); setBattles(buildBattles(d)); } };
@@ -957,7 +953,7 @@ function App(){
   else if(route==='markets') content=<Markets coins={coins}/>;
   else if(route==='leaderboard') content=<Leaderboard go={go}/>;
   else if(route==='wallet') content=<Wallet/>;
-  else if(route==='profile') content=<Profile coins={coins} name={param} following={following} favs={favs} onFollow={toggleFollow} onFav={toggleFav} go={go}/>;
+  else if(route==='profile') content=<Profile key={param||SELF_NAME} coins={coins} name={param} following={following} favs={favs} onFollow={toggleFollow} onFav={toggleFav} go={go}/>;
   else if(route==='create') content=<CreateBattle coins={coins} go={go} onCreate={onCreate}/>;
   else content=<Home coins={coins} battles={battles} go={go}/>;
 

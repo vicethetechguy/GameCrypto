@@ -25,6 +25,8 @@
   *::-webkit-scrollbar{ width:8px; height:8px; }
   *::-webkit-scrollbar-thumb{ background:#2A2833; border-radius:8px; }
   *::-webkit-scrollbar-track{ background:transparent; }
+  .scrollbar-hidden{ scrollbar-width:none; -ms-overflow-style:none; }
+  .scrollbar-hidden::-webkit-scrollbar{ display:none; }
   .grad{ background:linear-gradient(100deg,var(--violet),var(--lime)); }
   .grad-text{ background:linear-gradient(100deg,var(--violet) 10%,var(--lime) 90%); -webkit-background-clip:text; background-clip:text; color:transparent; }
   .grad-ring{ background:linear-gradient(120deg,var(--violet),var(--lime)); padding:1px; }
@@ -67,7 +69,7 @@ h1,h2,h3,h4,h5,h6,.font-black,.font-bold,.font-semibold,.grad-text{font-family:'
 .sp-ring{position:absolute;top:50%;left:50%;width:128%;height:128%;transform:translate(-50%,-50%);border-radius:50%;background:conic-gradient(from 0deg, transparent 0 55%, #7D39EB 78%, #C6FF33 93%, transparent 100%);-webkit-mask:radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));mask:radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));animation:spSpin 2.4s linear infinite, spFade .6s ease .2s both;z-index:0;}
 @keyframes spSpin{to{transform:translate(-50%,-50%) rotate(360deg)}}
 @keyframes spFade{from{opacity:0}to{opacity:.9}}
-.sp-logo-wrap{position:relative;width:min(38vw,150px);height:min(38vw,150px);z-index:2;margin-bottom:clamp(78px,21vw,112px);animation:spLogoIn 1s cubic-bezier(.2,.85,.25,1) both;}
+.sp-logo-wrap{position:relative;width:min(38vw,150px);height:min(38vw,150px);z-index:2;margin-bottom:clamp(110px,28vw,150px);animation:spLogoIn 1s cubic-bezier(.2,.85,.25,1) both;}
 @keyframes spLogoIn{0%{opacity:0;transform:scale(.5) rotate(-12deg);filter:blur(16px)}60%{opacity:1;filter:blur(0)}100%{opacity:1;transform:scale(1) rotate(0)}}
 .sp-logo{position:relative;z-index:1;width:100%;height:100%;object-fit:contain;animation:spLogoGlow 2.6s ease-in-out .9s infinite;}
 @keyframes spLogoGlow{0%,100%{filter:drop-shadow(0 8px 26px rgba(125,57,235,.4))}50%{filter:drop-shadow(0 8px 40px rgba(198,255,51,.55))}}
@@ -1391,7 +1393,7 @@ const Battles = ({
     onClick: () => go('create'),
     className: "btn-grad rounded-xl px-4 py-2.5 flex items-center gap-2 text-sm"
   }, I.plus, " Create Battle")), /*#__PURE__*/React.createElement("div", {
-    className: "flex gap-2 overflow-x-auto pb-1"
+    className: "flex flex-wrap gap-2"
   }, tabs.map(([k, l]) => /*#__PURE__*/React.createElement("button", {
     key: k,
     onClick: () => setF(k),
@@ -1402,16 +1404,7 @@ const Battles = ({
     className: "ml-1.5"
   }, "(", mineCount, ")")))), /*#__PURE__*/React.createElement("div", {
     className: "grid md:grid-cols-2 xl:grid-cols-3 gap-3"
-  }, /*#__PURE__*/React.createElement("button", {
-    onClick: () => go('create'),
-    className: "card card-hover p-4 text-left w-full border-dashed flex flex-col items-center justify-center min-h-[168px] gap-2 text-muted hover:text-white"
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "w-12 h-12 rounded-2xl grad grid place-items-center text-ink"
-  }, I.plus), /*#__PURE__*/React.createElement("span", {
-    className: "font-black text-white"
-  }, "Create a battle"), /*#__PURE__*/React.createElement("span", {
-    className: "text-xs text-center"
-  }, "Set token, duration, entry & build your basket")), filtered.map(b => /*#__PURE__*/React.createElement(BattleCard, {
+  }, filtered.map(b => /*#__PURE__*/React.createElement(BattleCard, {
     key: b.id,
     b: b,
     go: go
@@ -1674,7 +1667,7 @@ const LiveBattle = ({
   }))), /*#__PURE__*/React.createElement("div", {
     className: "card p-4 flex flex-col",
     style: {
-      maxHeight: 640
+      height: 'min(640px, calc(100vh - 180px))'
     }
   }, /*#__PURE__*/React.createElement("div", {
     className: "flex gap-1 mb-3 chip p-1"
@@ -1683,7 +1676,7 @@ const LiveBattle = ({
     onClick: () => setTab(k),
     className: clsx('flex-1 py-1.5 rounded-full text-xs font-bold transition', tab === k ? 'btn-grad' : 'text-muted')
   }, l))), /*#__PURE__*/React.createElement("div", {
-    className: "overflow-y-auto flex-1 -mr-1 pr-1"
+    className: clsx('flex-1 min-h-0', tab === 'chat' ? 'overflow-hidden' : 'overflow-y-auto scrollbar-hidden')
   }, tab === 'leader' && standings.map((p, i) => /*#__PURE__*/React.createElement("button", {
     key: p.name,
     onClick: () => go('profile', p.name),
@@ -1781,10 +1774,10 @@ const BattleChat = ({
     setV('');
   };
   return /*#__PURE__*/React.createElement("div", {
-    className: "flex flex-col h-full"
+    className: "flex flex-col h-full min-h-0"
   }, /*#__PURE__*/React.createElement("div", {
     ref: boxRef,
-    className: "flex-1 overflow-y-auto space-y-2 pr-1"
+    className: "flex-1 min-h-0 overflow-y-auto scrollbar-hidden space-y-2 pr-1"
   }, msgs.map((m, i) => m.sys ? /*#__PURE__*/React.createElement("div", {
     key: i,
     className: "text-center text-[10px] text-muted py-1"
@@ -1801,7 +1794,7 @@ const BattleChat = ({
   }, m.u), /*#__PURE__*/React.createElement("div", {
     className: "text-sm"
   }, m.t))))), /*#__PURE__*/React.createElement("div", {
-    className: "flex gap-2 mt-2"
+    className: "flex shrink-0 gap-2 mt-2"
   }, /*#__PURE__*/React.createElement("input", {
     value: v,
     onChange: e => setV(e.target.value),
@@ -2239,6 +2232,8 @@ const Wallet = () => {
 
 /* ============================== PROFILE ============================== */
 const SELF_NAME = 'NovaByte';
+const normalizeProfileName = value => String(value || '').trim().toLowerCase();
+const isSelfProfile = name => !normalizeProfileName(name) || [SELF_NAME, 'You'].some(alias => normalizeProfileName(alias) === normalizeProfileName(name));
 const StarIcon = ({
   filled
 }) => /*#__PURE__*/React.createElement("svg", {
@@ -2261,7 +2256,7 @@ const Profile = ({
   onFav,
   go
 }) => {
-  const isSelf = !name || name === SELF_NAME || name === 'You';
+  const isSelf = isSelfProfile(name);
   const who = isSelf ? SELF_NAME : name;
   const rng = useMemo(() => mulberry32(hash(who + 'profile')), [who]);
   const S = useMemo(() => {
@@ -2509,8 +2504,9 @@ function App() {
     return x;
   }), []);
   const go = useCallback((r, p = null) => {
+    const target = r === 'profile' && p ? String(p).trim() : p;
     setRoute(r);
-    setParam(p);
+    setParam(target);
     window.scrollTo(0, 0);
   }, []);
   useEffect(() => {
@@ -2654,6 +2650,7 @@ function App() {
   });else if (route === 'leaderboard') content = /*#__PURE__*/React.createElement(Leaderboard, {
     go: go
   });else if (route === 'wallet') content = /*#__PURE__*/React.createElement(Wallet, null);else if (route === 'profile') content = /*#__PURE__*/React.createElement(Profile, {
+    key: param || SELF_NAME,
     coins: coins,
     name: param,
     following: following,
@@ -2694,7 +2691,9 @@ ReactDOM.createRoot(document.getElementById('root')).render(/*#__PURE__*/React.c
 </script>
 <script>
 if('serviceWorker' in navigator && location.protocol.indexOf('http')===0){
-  window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
+  window.addEventListener('load', function(){
+    navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).then(function(registration){ return registration.update(); }).catch(function(){});
+  });
 }
 </script>
 </body>

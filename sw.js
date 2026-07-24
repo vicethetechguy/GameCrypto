@@ -1,5 +1,5 @@
 /* GameCrypto service worker — offline app shell + live-data passthrough */
-const CACHE = 'gamecrypto-v1';
+const CACHE = 'gamecrypto-v3';
 const ASSETS = [
   './',
   './index.html',
@@ -18,6 +18,8 @@ self.addEventListener('activate', (e) => {
     caches.keys()
       .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
+      .then(() => self.clients.matchAll({type: 'window', includeUncontrolled: true}))
+      .then((clients) => Promise.all(clients.map((client) => client.navigate(client.url).catch(() => null))))
   );
 });
 
@@ -30,7 +32,18 @@ self.addEventListener('fetch', (e) => {
   // Live market data (CoinGecko) and other cross-origin APIs: always go to network.
   if (url.origin !== self.location.origin || url.hostname.indexOf('coingecko') !== -1) return;
 
-  // App shell: cache-first, fall back to network, then to cached index.html when offline.
+  // Always refresh the application shell when online; use the cache only offline.
+  if (req.mode === 'navigate' || url.pathname.endsWith('/index.html')) {
+    e.respondWith(
+      fetch(req).then((res) => {
+        if (res.ok) caches.open(CACHE).then((c) => c.put(req, res.clone()));
+        return res;
+      }).catch(() => caches.match(req).then((cached) => cached || caches.match('./index.html')))
+    );
+    return;
+  }
+
+  // Static assets remain cache-first for a quick, offline-capable app shell.
   e.respondWith(
     caches.match(req).then((cached) =>
       cached ||
