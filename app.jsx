@@ -362,7 +362,7 @@ const Battles = ({battles,go})=>{
   const [f,setF]=useState('all');
   const filtered = battles.filter(b=> f==='all'?true : f==='mine'? isMine(b) : b.status===f);
   const mineCount = battles.filter(isMine).length;
-  const tabs=[['all','All'],['live','Live'],['upcoming','Upcoming'],['finished','Finished'],['mine','My Battles']];
+  const tabs=[['all','All'],['live','Live'],['upcoming','Upcoming'],['finished','Finished'],['mine','My Battle']];
   return (
     <div className="space-y-4 animate-rise">
       <div className="flex items-center justify-between flex-wrap gap-3">
@@ -370,8 +370,8 @@ const Battles = ({battles,go})=>{
           <p className="text-muted text-sm">Join a battle or create your own — you host it, then start it when ready.</p></div>
         <button onClick={()=>go('create')} className="btn-grad rounded-xl px-4 py-2.5 flex items-center gap-2 text-sm">{I.plus} Create Battle</button>
       </div>
-      <div className="flex flex-wrap gap-2">
-        {tabs.map(([k,l])=>(<button key={k} onClick={()=>setF(k)} className={clsx('px-4 py-2 rounded-full text-sm font-bold whitespace-nowrap transition',f===k?'btn-grad':'chip text-muted')}>{l}{k==='live'&&<span className="ml-1.5 inline-block w-1.5 h-1.5 rounded-full bg-down align-middle"/>}{k==='mine'&&mineCount>0&&<span className="ml-1.5">({mineCount})</span>}</button>))}
+      <div className="battle-filter-tabs">
+        {tabs.map(([k,l])=>(<button key={k} onClick={()=>setF(k)} className={clsx('battle-filter rounded-full font-bold transition',f===k?'btn-grad':'chip text-muted')}>{l}{k==='live'&&<span className="ml-1.5 inline-block w-1.5 h-1.5 rounded-full bg-down align-middle"/>}{k==='mine'&&mineCount>0&&<span className="battle-filter-count ml-1.5">({mineCount})</span>}</button>))}
       </div>
       <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3">
         {filtered.map(b=><BattleCard key={b.id} b={b} go={go}/>)}

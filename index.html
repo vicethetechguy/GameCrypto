@@ -27,6 +27,11 @@
   *::-webkit-scrollbar-track{ background:transparent; }
   .scrollbar-hidden{ scrollbar-width:none; -ms-overflow-style:none; }
   .scrollbar-hidden::-webkit-scrollbar{ display:none; }
+  .battle-filter-tabs{ display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:4px; }
+  .battle-filter{ min-width:0; padding:8px 0; font-size:10px; line-height:1.25; white-space:nowrap; }
+  @media (min-width:480px){ .battle-filter{ padding:8px; font-size:12px; } }
+  @media (min-width:640px){ .battle-filter-tabs{ display:flex; gap:8px; } .battle-filter{ padding:8px 16px; font-size:14px; } }
+  @media (max-width:479px){ .battle-filter-count{ display:none; } }
   .grad{ background:linear-gradient(100deg,var(--violet),var(--lime)); }
   .grad-text{ background:linear-gradient(100deg,var(--violet) 10%,var(--lime) 90%); -webkit-background-clip:text; background-clip:text; color:transparent; }
   .grad-ring{ background:linear-gradient(120deg,var(--violet),var(--lime)); padding:1px; }
@@ -1380,7 +1385,7 @@ const Battles = ({
   const [f, setF] = useState('all');
   const filtered = battles.filter(b => f === 'all' ? true : f === 'mine' ? isMine(b) : b.status === f);
   const mineCount = battles.filter(isMine).length;
-  const tabs = [['all', 'All'], ['live', 'Live'], ['upcoming', 'Upcoming'], ['finished', 'Finished'], ['mine', 'My Battles']];
+  const tabs = [['all', 'All'], ['live', 'Live'], ['upcoming', 'Upcoming'], ['finished', 'Finished'], ['mine', 'My Battle']];
   return /*#__PURE__*/React.createElement("div", {
     className: "space-y-4 animate-rise"
   }, /*#__PURE__*/React.createElement("div", {
@@ -1393,15 +1398,15 @@ const Battles = ({
     onClick: () => go('create'),
     className: "btn-grad rounded-xl px-4 py-2.5 flex items-center gap-2 text-sm"
   }, I.plus, " Create Battle")), /*#__PURE__*/React.createElement("div", {
-    className: "flex flex-wrap gap-2"
+    className: "battle-filter-tabs"
   }, tabs.map(([k, l]) => /*#__PURE__*/React.createElement("button", {
     key: k,
     onClick: () => setF(k),
-    className: clsx('px-4 py-2 rounded-full text-sm font-bold whitespace-nowrap transition', f === k ? 'btn-grad' : 'chip text-muted')
+    className: clsx('battle-filter rounded-full font-bold transition', f === k ? 'btn-grad' : 'chip text-muted')
   }, l, k === 'live' && /*#__PURE__*/React.createElement("span", {
     className: "ml-1.5 inline-block w-1.5 h-1.5 rounded-full bg-down align-middle"
   }), k === 'mine' && mineCount > 0 && /*#__PURE__*/React.createElement("span", {
-    className: "ml-1.5"
+    className: "battle-filter-count ml-1.5"
   }, "(", mineCount, ")")))), /*#__PURE__*/React.createElement("div", {
     className: "grid md:grid-cols-2 xl:grid-cols-3 gap-3"
   }, filtered.map(b => /*#__PURE__*/React.createElement(BattleCard, {
