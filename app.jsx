@@ -13,7 +13,7 @@ const Icon = ({d, size=20, stroke=2, fill='none', className=''}) => (
 );
 const I = {
   home:    <Icon d={<><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></>}/>,
-  battle:  <Icon d={<><path d="M14.5 3.5 20 9l-2 2-5.5-5.5z"/><path d="m6.5 20.5-3-3L13 8l3 3z"/><path d="m3.5 20.5 3-3"/></>}/>,
+  battle:  <Icon d={<><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4M19 21l2-2"/><path d="M14.5 6.5 18 3h3v3l-3.5 3.5"/><path d="M5 14l4 4M7 17l-3 3M3 19l2 2"/></>}/>,
   markets: <Icon d={<><path d="M3 3v18h18"/><path d="m7 14 3-4 3 3 4-6"/></>}/>,
   trophy:  <Icon d={<><path d="M7 4h10v4a5 5 0 0 1-10 0V4Z"/><path d="M7 5H4v2a3 3 0 0 0 3 3M17 5h3v2a3 3 0 0 1-3 3M9 20h6M12 13v7"/></>}/>,
   wallet:  <Icon d={<><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M16 12h3M3 9h13a2 2 0 0 1 2 2"/></>}/>,
@@ -408,10 +408,17 @@ const LiveBattle = ({battle,coins,go,onGoLive})=>{
     });
   },[battle,coins]);
 
-  const [idx,setIdx]=useState(()=> battle.status==='finished'?TICKS-1 : Math.max(2,Math.floor(TICKS*battle.elapsed)));
-  useEffect(()=>{ if(battle.status!=='live') return; const id=setInterval(()=>setIdx(i=>Math.min(TICKS-1,i+1)),1400); return ()=>clearInterval(id); },[battle.status]);
-  const secsLeft = Math.round(battle.dur*60*(1-idx/(TICKS-1)));
-  const {label} = useCountdown(battle.status==='live'?secsLeft:0);
+  // Real-time clock: the battle runs for its full set duration (e.g. 30 min), not a fixed short demo loop.
+  const durSec = Math.max(1, battle.dur*60);
+  const startedAt = useMemo(()=> battle.startedAt || (Date.now() - (battle.elapsed||0)*durSec*1000), [battle.id, battle.status, battle.startedAt]);
+  const [now,setNow]=useState(()=>Date.now());
+  useEffect(()=>{ if(battle.status!=='live') return; const id=setInterval(()=>setNow(Date.now()),1000); return ()=>clearInterval(id); },[battle.status]);
+  const elapsedSec = battle.status==='finished' ? durSec : Math.min(durSec, Math.max(0,(now-startedAt)/1000));
+  const progress = Math.min(1, elapsedSec/durSec);
+  const idx = Math.max(2, Math.floor(progress*(TICKS-1)));
+  const over = battle.status==='finished' || progress>=1;
+  const secsLeft = Math.max(0, Math.round(durSec-elapsedSec));
+  const label = `${String(Math.floor(secsLeft/60)).padStart(2,'0')}:${String(secsLeft%60).padStart(2,'0')}`;
 
   const standings = useMemo(()=> paths.map(p=>({...p,val:p.path[idx]})).sort((a,b)=>b.val-a.val),[paths,idx]);
   const lead = standings[0];
@@ -448,8 +455,8 @@ const LiveBattle = ({battle,coins,go,onGoLive})=>{
                     : <button onClick={()=>go('join',battle.id)} className="btn-grad rounded-xl px-4 py-2.5 text-sm flex items-center gap-2">{I.plus} Join Battle</button>}
               </>
             ) : (
-              <div className="text-center"><div className="text-[10px] text-muted uppercase flex items-center gap-1 justify-center">{I.clock}{battle.status==='finished'?'Result':'Ends in'}</div>
-                <div className={clsx('text-xl font-black tabular-nums',secsLeft<60&&battle.status==='live'?'text-down':'')}>{battle.status==='finished'?'FINAL':label}</div></div>
+              <div className="text-center"><div className="text-[10px] text-muted uppercase flex items-center gap-1 justify-center">{I.clock}{over?'Result':'Ends in'}</div>
+                <div className={clsx('text-xl font-black tabular-nums',secsLeft<60&&!over?'text-down':'')}>{over?'FINAL':label}</div></div>
             )}
           </div>
         </div>
@@ -489,11 +496,11 @@ const LiveBattle = ({battle,coins,go,onGoLive})=>{
           <h3 className="font-black mb-3 flex items-center gap-2">{I.users} Players ({battle.joined}/{battle.cap})</h3>
           <div className="overflow-y-auto flex-1 -mr-1 pr-1 space-y-1.5">
             {battle.players.map((p,i)=>(
-              <div key={p.name+i} className="flex items-center gap-3 p-2 rounded-xl bg-[#1C1B22]">
+              <button key={p.name+i} onClick={()=>go('profile',p.name)} className="w-full text-left flex items-center gap-3 p-2 rounded-xl bg-[#1C1B22] hover:brightness-125 transition">
                 <Avatar name={p.name} size={30}/>
                 <span className="font-bold text-sm flex-1 truncate">{p.name}{p.name===battle.creator&&<span className="ml-2 text-[10px] text-lime font-black">HOST</span>}</span>
                 <Pill tone="violet">Ready</Pill>
-              </div>
+              </button>
             ))}
             {Array.from({length:Math.max(0,battle.cap-battle.joined)}).slice(0,8).map((_,i)=>(
               <div key={'e'+i} className="flex items-center gap-3 p-2 rounded-xl border border-dashed border-stroke text-muted">
@@ -540,13 +547,13 @@ const LiveBattle = ({battle,coins,go,onGoLive})=>{
           </div>
           <div className="overflow-y-auto flex-1 -mr-1 pr-1">
             {tab==='leader' && standings.map((p,i)=>(
-              <div key={p.name} className={clsx('flex items-center gap-3 p-2 rounded-xl mb-1',i===0?'bg-lime/10 border border-lime/20':i<3?'bg-[#1C1B22]':'')}>
+              <button key={p.name} onClick={()=>go('profile',p.name)} className={clsx('w-full text-left flex items-center gap-3 p-2 rounded-xl mb-1 hover:brightness-125 transition',i===0?'bg-lime/10 border border-lime/20':i<3?'bg-[#1C1B22]':'')}>
                 <div className={clsx('w-6 text-center font-black',i===0?'text-lime':i===1?'text-white':i===2?'text-violet':'text-muted')}>{i+1}</div>
                 <Avatar name={p.name} size={30}/>
-                <div className="flex-1 min-w-0"><div className="font-bold text-sm truncate">{p.name}</div>
+                <div className="flex-1 min-w-0"><div className="font-bold text-sm truncate">{p.name}{p.name==='You'&&<span className="ml-1.5 text-[10px] text-lime">YOU</span>}</div>
                   <div className="text-[10px] text-muted truncate">{p.basket.map(a=>a.sym).join(' · ')}</div></div>
                 <div className={clsx('font-black text-sm',p.val>=0?'text-up':'text-down')}>{pct(p.val)}</div>
-              </div>
+              </button>
             ))}
             {tab==='players' && (revealed? standings.map(p=>(
               <div key={p.name} className="p-3 rounded-xl bg-[#1C1B22] mb-2">
@@ -715,7 +722,7 @@ const CreateBattle = ({coins,go,onCreate,joinBattle,onJoinBattle})=>{
 };
 
 /* ============================== LEADERBOARD ============================== */
-const Leaderboard = ()=>{
+const Leaderboard = ({go})=>{
   const [tab,setTab]=useState('global');
   const rows = useMemo(()=> Array.from({length:20}).map((_,i)=>{ const rng=mulberry32(hash(tab+i));
     const name=HANDLES[i%HANDLES.length]+(i>=HANDLES.length?i:''); return { name, wins:Math.floor(rng()*400+40), wr:Math.floor(rng()*35+45),
@@ -729,27 +736,27 @@ const Leaderboard = ()=>{
       {/* podium */}
       <div className="grid grid-cols-3 gap-3">
         {[1,0,2].map(pos=>{ const p=rows[pos]; const h=pos===0?'md:mt-0':'md:mt-6'; return (
-          <div key={pos} className={clsx('card p-4 text-center relative overflow-hidden',pos===0&&'glow-l',h)}>
+          <button key={pos} onClick={()=>go('profile',p.name)} className={clsx('card card-hover p-4 text-center relative overflow-hidden',pos===0&&'glow-l',h)}>
             {pos===0&&<div className="absolute inset-0 grad opacity-10"/>}
             <div className="relative"><div className="text-2xl mb-1">{pos===0?'🥇':pos===1?'🥈':'🥉'}</div>
               <div className="grid place-items-center mb-2"><Avatar name={p.name} size={pos===0?56:44}/></div>
               <div className="font-black truncate">{p.name} {p.country}</div>
               <div className="grad-text font-black text-lg">{fmtUSD(p.earn,0)}</div>
               <div className="text-xs text-muted">{p.wr}% WR · {p.wins} wins</div></div>
-          </div>);})}
+          </button>);})}
       </div>
       {/* table */}
       <div className="card overflow-hidden">
         <div className="hidden sm:grid grid-cols-12 gap-2 px-4 py-3 text-xs text-muted font-bold border-b border-[#211F29]">
           <div className="col-span-1">#</div><div className="col-span-4">Player</div><div className="col-span-2 text-right">Win rate</div><div className="col-span-2 text-right">Avg return</div><div className="col-span-1 text-center">Best</div><div className="col-span-2 text-right">Earnings</div></div>
-        {rows.map((p,i)=>(<div key={p.name} className="grid grid-cols-12 gap-2 px-4 py-3 items-center hover:bg-[#151420] border-b border-[#19181f] text-sm">
+        {rows.map((p,i)=>(<button key={p.name} onClick={()=>go('profile',p.name)} className="w-full text-left grid grid-cols-12 gap-2 px-4 py-3 items-center hover:bg-[#151420] border-b border-[#19181f] text-sm">
           <div className={clsx('col-span-2 sm:col-span-1 font-black',i<3?'text-lime':'text-muted')}>{i+1}</div>
           <div className="col-span-6 sm:col-span-4 flex items-center gap-2 min-w-0"><Avatar name={p.name} size={28}/><span className="font-bold truncate">{p.name}</span><span>{p.country}</span></div>
           <div className="hidden sm:block col-span-2 text-right font-bold">{p.wr}%</div>
           <div className="hidden sm:block col-span-2 text-right text-up font-bold">+{p.avg.toFixed(1)}%</div>
           <div className="hidden sm:block col-span-1 text-center"><Pill tone="violet">{p.best}</Pill></div>
           <div className="col-span-4 sm:col-span-2 text-right grad-text font-black">{fmtUSD(p.earn,0)}</div>
-        </div>))}
+        </button>))}
       </div>
     </div>
   );
@@ -793,31 +800,58 @@ const Wallet = ()=>{
 };
 
 /* ============================== PROFILE ============================== */
-const Profile = ({coins})=>{
+const SELF_NAME='NovaByte';
+const StarIcon = ({filled})=> (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill={filled?'currentColor':'none'} stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+    <path d="m12 3 2.6 5.6 6.1.8-4.5 4.2 1.2 6.1L12 17l-5.4 2.7 1.2-6.1L3.3 9.4l6.1-.8z"/></svg>
+);
+const Profile = ({coins, name, following, favs, onFollow, onFav, go})=>{
+  const isSelf = !name || name===SELF_NAME || name==='You';
+  const who = isSelf ? SELF_NAME : name;
+  const rng = useMemo(()=>mulberry32(hash(who+'profile')),[who]);
+  const S = useMemo(()=>{
+    if(isSelf) return {rank:7,wr:63,battles:184,best:'+18.4%',earned:'$42.8K',followers:'1,284',followingN:'312',country:'🇬🇧',lvl:42};
+    const r=mulberry32(hash(who+'profile'));
+    return { rank:1+Math.floor(r()*4000), wr:Math.floor(r()*35+45), battles:Math.floor(r()*400+30),
+      best:'+'+(r()*15+3).toFixed(1)+'%', earned:'$'+fmtCompact(Math.floor(r()*90000+2500)),
+      followers:fmtNum(Math.floor(r()*9000+120),0), followingN:fmtNum(Math.floor(r()*800+40),0),
+      country:['🇺🇸','🇩🇪','🇯🇵','🇧🇷','🇳🇬','🇰🇷','🇮🇳','🇬🇧'][Math.floor(r()*8)], lvl:Math.floor(r()*60+3) };
+  },[who,isSelf]);
+  const isFollowing = !!(following && following.has(who));
+  const isFav = !!(favs && favs.has(who));
   const badges=[['🏆','Season Champ'],['🔥','30-Win Streak'],['💎','Diamond Hands'],['⚡','Spark Lord'],['🎯','Sniper'],['👑','Creator']];
   const hist=[['ETH30M','1st','+14.2%','+420','up'],['BTC15M','4th','-2.1%','-80','down'],['SOL60M','1st','+9.8%','+1,240','up'],['USDT1H','2nd','+3.4%','+150','up'],['ETH2H','7th','-5.6%','-250','down']];
-  const perf = useMemo(()=>coinPath('me',40,2.6),[]);
+  const perf = useMemo(()=>coinPath('me'+who,40,2.6),[who]);
   return (
     <div className="space-y-4 animate-rise">
+      {!isSelf && <button onClick={()=>go('leaderboard')} className="text-muted text-sm hover:text-white flex items-center gap-1">← Back</button>}
       <div className="card p-6 relative overflow-hidden">
         <div className="absolute inset-0 grad opacity-[0.07]"/><div className="absolute inset-0 dot-bg opacity-30"/>
         <div className="relative flex flex-col sm:flex-row items-center gap-5">
-          <div className="grad-ring rounded-full"><div className="bg-ink rounded-full p-0.5"><Avatar name="NovaByte" size={84}/></div></div>
+          <div className="grad-ring rounded-full"><div className="bg-ink rounded-full p-0.5"><Avatar name={who} size={84}/></div></div>
           <div className="text-center sm:text-left flex-1">
-            <div className="flex items-center gap-2 justify-center sm:justify-start"><h1 className="text-2xl font-black">NovaByte</h1><Pill tone="lime">LVL 42</Pill><span>🇬🇧</span></div>
-            <div className="text-muted text-sm mt-0.5">Rank #7 global · Season 4 · Joined 2024</div>
+            <div className="flex items-center gap-2 justify-center sm:justify-start flex-wrap"><h1 className="text-2xl font-black">{who}</h1><Pill tone="lime">LVL {S.lvl}</Pill><span>{S.country}</span>
+              {isFav && <Pill tone="lime"><StarIcon filled/> Favourite</Pill>}</div>
+            <div className="text-muted text-sm mt-0.5">Rank #{S.rank} global · Season 4{isSelf?' · Joined 2024':''}</div>
             <div className="flex gap-4 mt-3 justify-center sm:justify-start text-sm">
-              <div><span className="font-black">1,284</span> <span className="text-muted">Followers</span></div>
-              <div><span className="font-black">312</span> <span className="text-muted">Following</span></div>
-              <div><span className="font-black text-lime">1,240</span> <span className="text-muted">Spark</span></div>
+              <div><span className="font-black">{S.followers}</span> <span className="text-muted">Followers</span></div>
+              <div><span className="font-black">{S.followingN}</span> <span className="text-muted">Following</span></div>
             </div>
           </div>
-          <button className="btn-grad rounded-xl px-5 py-2.5 text-sm">Follow</button>
+          {isSelf
+            ? <button onClick={()=>go('wallet')} className="btn-ghost rounded-xl px-5 py-2.5 text-sm font-bold">Edit profile</button>
+            : <div className="flex flex-col items-center gap-2">
+                <div className="flex items-center gap-2">
+                  <button onClick={()=>onFollow(who)} className={clsx('rounded-xl px-5 py-2.5 text-sm font-bold transition',isFollowing?'btn-ghost text-white':'btn-grad')}>{isFollowing?'Following ✓':'Follow'}</button>
+                  <button onClick={()=>onFav(who)} title="Add to favourites" className={clsx('rounded-xl px-3 py-2.5 border transition grid place-items-center',isFav?'text-lime border-lime/50 bg-lime/10':'text-muted border-stroke hover:border-lime hover:text-lime')}><StarIcon filled={isFav}/></button>
+                </div>
+                {isFollowing && <div className="text-[10px] text-muted text-center max-w-[150px]">You'll be notified when {who} creates or joins a battle.</div>}
+              </div>}
         </div>
       </div>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Stat label="Battles" value="184"/><Stat label="Win rate" value="63%" sub="▲ top 4%" tone="up"/>
-        <Stat label="Best return" value="+18.4%" tone="up"/><Stat label="Total earned" value="$42.8K" tone="up"/>
+        <Stat label="Battles" value={String(S.battles)}/><Stat label="Win rate" value={S.wr+'%'} sub={S.wr>=60?'▲ strong':undefined} tone="up"/>
+        <Stat label="Best return" value={S.best} tone="up"/><Stat label="Total earned" value={S.earned} tone="up"/>
       </div>
       <div className="grid lg:grid-cols-3 gap-4">
         <div className="card p-5 lg:col-span-2">
@@ -832,9 +866,9 @@ const Profile = ({coins})=>{
       <div className="card p-5">
         <h3 className="font-black mb-3">Battle history</h3>
         <div className="divide-y divide-[#19181f]">
-          {hist.map(([n,r,perf,g,tone],i)=>(<div key={i} className="flex items-center justify-between py-3 text-sm">
+          {hist.map(([n,r,perfv,g,tone],i)=>(<div key={i} className="flex items-center justify-between py-3 text-sm">
             <div className="flex items-center gap-3"><TokenBadge sym={n.slice(0,3)} size={32}/><div><div className="font-bold">{n}</div><div className="text-xs text-muted">Finished {r}</div></div></div>
-            <div className="flex items-center gap-4"><span className={clsx('font-bold',tone==='up'?'text-up':'text-down')}>{perf}</span><span className={clsx('font-black w-16 text-right',tone==='up'?'text-up':'text-down')}>{g} GCT</span></div></div>))}
+            <div className="flex items-center gap-4"><span className={clsx('font-bold',tone==='up'?'text-up':'text-down')}>{perfv}</span><span className={clsx('font-black w-16 text-right',tone==='up'?'text-up':'text-down')}>{g} GCT</span></div></div>))}
         </div>
       </div>
     </div>
@@ -874,6 +908,10 @@ function App(){
   const [coins,setCoins]=useState(seedCoins());
   const [live,setLive]=useState(false);
   const [battles,setBattles]=useState(()=>buildBattles(seedCoins()));
+  const [following,setFollowing]=useState(()=>new Set());
+  const [favs,setFavs]=useState(()=>new Set());
+  const toggleFollow=useCallback((n)=>setFollowing(s=>{const x=new Set(s); x.has(n)?x.delete(n):x.add(n); return x;}),[]);
+  const toggleFav=useCallback((n)=>setFavs(s=>{const x=new Set(s); x.has(n)?x.delete(n):x.add(n); return x;}),[]);
   const go=useCallback((r,p=null)=>{ setRoute(r); setParam(p); window.scrollTo(0,0); },[]);
 
   useEffect(()=>{ let alive=true;
@@ -899,15 +937,15 @@ function App(){
       entry:+cfg.entry, prizePool:players.length*(+cfg.entry), status:'upcoming', elapsed:0, players, creator:'You', hostPlaying:!!playing, eligible:coins.slice(0,30).map(c=>c.sym) };
     setBattles(b=>[nb,...b]); go('battle',nb.id);
   };
-  // GO LIVE = host launches the battle → baskets revealed, goes live.
-  const onGoLive=(id)=> setBattles(bs=>bs.map(b=> b.id===id?{...b,status:'live',elapsed:0.02}:b));
+  // GO LIVE = host launches the battle → baskets revealed, goes live and runs for the full duration.
+  const onGoLive=(id)=> setBattles(bs=>bs.map(b=> b.id===id?{...b,status:'live',elapsed:0,startedAt:Date.now()}:b));
   // JOIN = participate by adding YOUR basket. Host then launches (simulated for demo).
   const onJoinBattle=(id,basket)=>{
     setBattles(bs=>bs.map(b=>{ if(b.id!==id||b.players.some(p=>p.name==='You')) return b;
       const players=[...b.players,{name:'You',color:LIME,basket,seed:'you'}];
       return {...b,players,joined:players.length,prizePool:players.length*b.entry}; }));
     go('battle',id);
-    setTimeout(()=> setBattles(bs=>bs.map(b=> b.id===id && b.creator!=='You' ?{...b,status:'live',elapsed:0.02}:b)), 1600);
+    setTimeout(()=> setBattles(bs=>bs.map(b=> b.id===id && b.creator!=='You' ?{...b,status:'live',elapsed:0,startedAt:Date.now()}:b)), 1600);
   };
 
   const battle = battles.find(b=>b.id===param);
@@ -917,9 +955,9 @@ function App(){
   else if(route==='battle'&&battle) content=<LiveBattle battle={battle} coins={coins} go={go} onGoLive={onGoLive}/>;
   else if(route==='join'&&battle) content=<CreateBattle coins={coins} go={go} joinBattle={battle} onJoinBattle={onJoinBattle}/>;
   else if(route==='markets') content=<Markets coins={coins}/>;
-  else if(route==='leaderboard') content=<Leaderboard/>;
+  else if(route==='leaderboard') content=<Leaderboard go={go}/>;
   else if(route==='wallet') content=<Wallet/>;
-  else if(route==='profile') content=<Profile coins={coins}/>;
+  else if(route==='profile') content=<Profile coins={coins} name={param} following={following} favs={favs} onFollow={toggleFollow} onFav={toggleFav} go={go}/>;
   else if(route==='create') content=<CreateBattle coins={coins} go={go} onCreate={onCreate}/>;
   else content=<Home coins={coins} battles={battles} go={go}/>;
 
